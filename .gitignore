@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual env (if used)
+.venv/
+env/
+
+# Local DB and secrets
+fragment_bot.db
+.env
+
+# Editor
+.vscode/

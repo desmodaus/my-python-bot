@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Подтверждение Заказа Fragment</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0d1117; color: #ffffff; min-height: 100vh; }
+        .container-card { max-width: 600px; margin: 0 auto; padding: 1rem; width: 100%; }
+        .detail-row { padding: 0.75rem 0; border-bottom: 1px solid #1a232e; }
+        .detail-row:last-child { border-bottom: none; }
+    </style>
+</head>
+<body class="p-4 flex items-start justify-center">
+    <div id="app" class="container-card">
+        <header class="mb-6 flex justify-between items-center pb-4 border-b border-gray-700">
+            <h1 class="text-2xl font-bold text-[#0088cc] flex items-center">
+                FRAGMENT <span class="text-xs font-normal text-white ml-2 opacity-60">ORDER</span>
+            </h1>
+	<button type="button" onclick="(window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp.close() : window.close()" class="text-sm text-gray-400 hover:text-white transition">&times; Закрыть</button>
+        </header>
+
+        <div class="bg-[#121921] p-6 rounded-xl shadow-lg mb-8">
+            <div id="username-display" class="text-center text-4xl font-extrabold mb-4 text-[#0088cc]">@LOADING...</div>
+            <p class="text-center text-sm font-semibold text-green-400 mb-6 py-1 px-3 bg-green-900/30 rounded-full inline-block mx-auto">
+                Заказ #<span id="order-id">...</span>
+            </p>
+
+            <div class="divide-y divide-gray-700/50">
+                <div class="flex justify-between detail-row">
+                    <span class="text-gray-400">Продавец</span>
+                    <span id="seller-username" class="font-semibold text-white">@...</span>
+                </div>
+                <div class="flex justify-between detail-row">
+                    <span class="text-gray-400">Цена</span>
+                    <span id="original-price" class="font-semibold text-white">... TON</span>
+                </div>
+                <div class="flex justify-between detail-row">
+                    <span class="text-red-400">Комиссия (5%)</span>
+                    <span id="commission-amount" class="font-semibold text-red-400">+... TON</span>
+                </div>
+                <div class="flex justify-between detail-row pt-4 mt-2 border-t border-gray-600">
+                    <span class="text-xl font-bold">ИТОГО</span>
+                    <span id="total-price" class="text-2xl font-bold text-green-400">... TON</span>
+                </div>
+            </div>
+        </div>
+
+	<button id="confirm-button" type="button" onclick="handleConfirmation()" class="w-full bg-[#0088cc] hover:bg-[#0066a3] text-white font-bold py-3 rounded-lg transition shadow-md">
+            Подтвердить и Перейти к оплате
+        </button>
+        <p id="message-area" class="text-center text-sm mt-4 hidden"></p>
+    </div>
+
+    <script>
+        // Инициализация Telegram WebApp
+	// Safely access Telegram WebApp (may not be present when opened in a regular browser)
+	const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+	if (tg) {
+		tg.ready();
+		// try to expand the WebApp view — ignore failures
+		try { tg.expand(); } catch(e) { /* ignore */ }
+		try { tg.setHeaderColor('#0d1117'); } catch(e) { /* ignore */ }
+		try { tg.setBackgroundColor('#0d1117'); } catch(e) { /* ignore */ }
+	}
+
+        let globalSeller = '';
+
+        // Получение параметров из URL
+        const urlParams = new URLSearchParams(window.location.search);
+	const seller = urlParams.get('seller');
+	const price = urlParams.get('price');
+	const commission = urlParams.get('commission');
+	const total = urlParams.get('total');
+        const orderId = urlParams.get('id');
+
+	// attempt to parse numbers for safe formatting; fallback to original string if parsing fails
+	const priceNum = Number(price);
+	const commissionNum = Number(commission);
+	const totalNum = Number(total);
+
+	if (seller && price) {
+            globalSeller = seller;
+            document.getElementById('order-id').innerText = orderId;
+            document.getElementById('username-display').innerText = '@' + seller.toUpperCase();
+            document.getElementById('seller-username').innerText = '@' + seller;
+            
+			const fmt = new Intl.NumberFormat('ru-RU');
+			document.getElementById('original-price').innerText = Number.isFinite(priceNum) ? fmt.format(priceNum) + ' TON' : price + ' TON';
+			document.getElementById('commission-amount').innerText = Number.isFinite(commissionNum) ? '+' + fmt.format(commissionNum) + ' TON' : (commission ? '+' + commission + ' TON' : '-');
+			document.getElementById('total-price').innerText = Number.isFinite(totalNum) ? fmt.format(totalNum) + ' TON' : (total ? total + ' TON' : '-');
+        } else {
+            document.getElementById('app').innerHTML = '<p class="text-center text-red-500">Ошибка: Нет данных о заказе.</p>';
+        }
+
+        function handleConfirmation() {
+            const btn = document.getElementById('confirm-button');
+            const msg = document.getElementById('message-area');
+            
+            btn.disabled = true;
+            btn.innerText = "Обработка...";
+            msg.classList.remove('hidden');
+            msg.innerText = "Генерация ссылки на оплату...";
+
+            setTimeout(() => {
+                msg.classList.add('text-green-400');
+                msg.innerText = "Ссылка готова! Открываем...";
+                
+                // Ссылка на Fragment (в новой вкладке)
+		const link = `https://fragment.com/username/${encodeURIComponent(globalSeller)}`;
+		// open in a new tab; include noopener for safety
+		window.open(link, '_blank', 'noopener');
+                
+				// Закрыть окно через 2 сек — если WebApp не доступен, используем window.close()
+				setTimeout(() => {
+					if (tg && typeof tg.close === 'function') {
+						try { tg.close(); } catch(e) { /* ignore */ }
+					} else {
+						try { window.close(); } catch(e) { /* ignore */ }
+					}
+				}, 2000);
+            }, 1500);
+        }
+    </script>
+</body>
+</html>
