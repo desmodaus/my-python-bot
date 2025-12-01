@@ -1,129 +1,221 @@
-<!DOCTYPE html>
-<html lang="ru">
+<!doctype html>
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Подтверждение Заказа Fragment</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; background-color: #0d1117; color: #ffffff; min-height: 100vh; }
-        .container-card { max-width: 600px; margin: 0 auto; padding: 1rem; width: 100%; }
-        .detail-row { padding: 0.75rem 0; border-bottom: 1px solid #1a232e; }
-        .detail-row:last-child { border-bottom: none; }
-    </style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <title>Marketplace — Place bid</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+    :root{
+      --bg:#0b1014; --panel:#141921; --muted:#94a3b8; --accent:#4da0ea; --accent-dark:#3b8ed6; --card:#1c2630; --green:#3bd671; --red:#ff6a57;
+    }
+    html,body{height:100%;}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial;background:linear-gradient(180deg,#0b0f12 0%, #0d1117 100%);color:#e6eef6;}
+    /* subtle container width to mimic screenshot */
+    .container{max-width:1100px;margin:28px auto;padding:28px;}
+    .glass{background:var(--panel);border-radius:12px;padding:22px;border:1px solid rgba(255,255,255,0.03);}    
+    .big-cta{background:linear-gradient(180deg,var(--accent),var(--accent-dark));box-shadow:0 4px 20px rgba(49,130,206,0.15);}
+    /* small helper for cards */
+    .info-card{background:var(--card);border-radius:10px;padding:18px;border:1px solid rgba(255,255,255,0.02)}
+    .muted{color:var(--muted)}
+    /* Bid history row */
+    .history-row{background:rgba(20,28,36,0.6);border-radius:10px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+    /* responsive two-column layout like fragment */
+    @media (min-width:920px){.layout{display:grid;grid-template-columns:1fr 360px;gap:28px}}
+  </style>
 </head>
-<body class="p-4 flex items-start justify-center">
-    <div id="app" class="container-card">
-        <header class="mb-6 flex justify-between items-center pb-4 border-b border-gray-700">
-            <h1 class="text-2xl font-bold text-[#0088cc] flex items-center">
-                FRAGMENT <span class="text-xs font-normal text-white ml-2 opacity-60">ORDER</span>
-            </h1>
-	<button type="button" onclick="(window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp.close() : window.close()" class="text-sm text-gray-400 hover:text-white transition">&times; Закрыть</button>
-        </header>
+<body>
+  <div class="container">
+    <!-- top header -->
+    <header class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-4">
+        <h1 class="text-3xl font-extrabold text-[#45a6ff]">hwzf.t.me</h1>
+        <span class="text-sm px-3 py-1 rounded-full bg-green-900/40 text-green-400">On auction</span>
+      </div>
+      <div class="text-sm text-blue-300 underline">Subscribe to updates</div>
+    </header>
 
-        <div class="bg-[#121921] p-6 rounded-xl shadow-lg mb-8">
-            <div id="username-display" class="text-center text-4xl font-extrabold mb-4 text-[#0088cc]">@LOADING...</div>
-            <p class="text-center text-sm font-semibold text-green-400 mb-6 py-1 px-3 bg-green-900/30 rounded-full inline-block mx-auto">
-                Заказ #<span id="order-id">...</span>
-            </p>
+    <div class="layout">
+      <!-- left column -->
+      <main>
+        <!-- top stats row (Highest Bid / Bid Step / Minimum Bid) -->
+        <div class="info-card mb-5 grid grid-cols-3 gap-4">
+          <div class="text-center">
+            <div class="text-sm muted">Highest Bid</div>
+            <div class="text-xl font-bold mt-2 flex items-center justify-center gap-2">💎 <span id="highest-bid">5,050</span></div>
+            <div class="text-xs muted mt-1">~ $15,010</div>
+          </div>
+          <div class="text-center">
+            <div class="text-sm muted">Bid Step</div>
+            <div class="text-xl font-bold mt-2">💎 <span id="bid-step">253</span></div>
+            <div class="text-xs muted mt-1">5%</div>
+          </div>
+          <div class="text-center">
+            <div class="text-sm muted">Minimum Bid</div>
+            <div class="text-xl font-bold mt-2">💎 <span id="min-bid">5,303</span></div>
+            <div class="text-xs muted mt-1">~ $15,762</div>
+          </div>
+        </div>
 
-            <div class="divide-y divide-gray-700/50">
-                <div class="flex justify-between detail-row">
-                    <span class="text-gray-400">Продавец</span>
-                    <span id="seller-username" class="font-semibold text-white">@...</span>
-                </div>
-                <div class="flex justify-between detail-row">
-                    <span class="text-gray-400">Цена</span>
-                    <span id="original-price" class="font-semibold text-white">... TON</span>
-                </div>
-                <div class="flex justify-between detail-row">
-                    <span class="text-red-400">Комиссия (5%)</span>
-                    <span id="commission-amount" class="font-semibold text-red-400">+... TON</span>
-                </div>
-                <div class="flex justify-between detail-row pt-4 mt-2 border-t border-gray-600">
-                    <span class="text-xl font-bold">ИТОГО</span>
-                    <span id="total-price" class="text-2xl font-bold text-green-400">... TON</span>
-                </div>
-            </div>
-        </div>
+        <!-- big place bid button (centered) -->
+        <div class="mt-4 mb-6">
+          <button id="place-button" class="w-full py-4 rounded-lg big-cta text-white font-semibold text-lg">Place bid</button>
+        </div>
 
-	<button id="confirm-button" type="button" onclick="handleConfirmation()" class="w-full bg-[#0088cc] hover:bg-[#0066a3] text-white font-bold py-3 rounded-lg transition shadow-md">
-            Подтвердить и Перейти к оплате
-        </button>
-        <p id="message-area" class="text-center text-sm mt-4 hidden"></p>
-    </div>
+        <!-- Bid History title -->
+        <h2 class="text-2xl font-bold mt-6 mb-4">Bid History</h2>
 
-    <script>
-        // Инициализация Telegram WebApp
-	// Safely access Telegram WebApp (may not be present when opened in a regular browser)
-	const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-	if (tg) {
-		tg.ready();
-		// try to expand the WebApp view — ignore failures
-		try { tg.expand(); } catch(e) { /* ignore */ }
-		try { tg.setHeaderColor('#0d1117'); } catch(e) { /* ignore */ }
-		try { tg.setBackgroundColor('#0d1117'); } catch(e) { /* ignore */ }
-	}
+        <div class="space-y-3">
+          <div class="history-row">
+            <div class="flex items-center gap-4">
+              <div class="text-blue-200 font-semibold">💎 5,050</div>
+              <div class="muted text-sm">7 Apr 2025 at 17:36</div>
+            </div>
+            <div class="text-sm text-blue-300 truncate">UQCP...x-_iyrcFUJR3BfpSU8W</div>
+          </div>
+          <!-- more rows can be appended dynamically -->
+        </div>
+      </main>
 
-        let globalSeller = '';
+      <!-- right column -->
+      <aside>
+        <div class="glass mb-4">
+          <div class="text-sm muted">Telegram Username</div>
+          <div class="flex justify-between items-center mt-2 pb-2 border-b border-white/6">
+            <div class="font-semibold">@hwzf</div>
+            <a href="#" class="text-blue-300 text-sm">@hwzf</a>
+          </div>
 
-        // Получение параметров из URL
-        const urlParams = new URLSearchParams(window.location.search);
-	const seller = urlParams.get('seller');
-	const price = urlParams.get('price');
-	const commission = urlParams.get('commission');
-	const total = urlParams.get('total');
-        const orderId = urlParams.get('id');
+          <div class="mt-3 text-sm muted">Web Address</div>
+          <div class="flex justify-between items-center mt-2 pb-2 border-b border-white/6">
+            <div class="font-semibold">t.me/hwzf</div>
+            <a href="#" class="text-blue-300 text-sm">t.me/hwzf</a>
+          </div>
 
-	// attempt to parse numbers for safe formatting; fallback to original string if parsing fails
-	const priceNum = Number(price);
-	const commissionNum = Number(commission);
-	const totalNum = Number(total);
+          <div class="mt-3 text-sm muted">TON Web 3.0 Address</div>
+          <div class="flex justify-between items-center mt-2">
+            <div class="font-semibold">hwzf.t.me</div>
+            <a href="#" class="text-blue-300 text-sm">hwzf.t.me</a>
+          </div>
+        </div>
 
-	if (seller && price) {
-            globalSeller = seller;
-            document.getElementById('order-id').innerText = orderId;
-            document.getElementById('username-display').innerText = '@' + seller.toUpperCase();
-            document.getElementById('seller-username').innerText = '@' + seller;
-            
-			const fmt = new Intl.NumberFormat('ru-RU');
-			document.getElementById('original-price').innerText = Number.isFinite(priceNum) ? fmt.format(priceNum) + ' TON' : price + ' TON';
-			document.getElementById('commission-amount').innerText = Number.isFinite(commissionNum) ? '+' + fmt.format(commissionNum) + ' TON' : (commission ? '+' + commission + ' TON' : '-');
-			document.getElementById('total-price').innerText = Number.isFinite(totalNum) ? fmt.format(totalNum) + ' TON' : (total ? total + ' TON' : '-');
-        } else {
-            document.getElementById('app').innerHTML = '<p class="text-center text-red-500">Ошибка: Нет данных о заказе.</p>';
-        }
+        <!-- Countdown card -->
+        <div class="glass p-4 mb-4 text-center">
+          <div class="muted text-sm">Ends in</div>
+          <div id="countdown" class="mt-3 flex items-center justify-center gap-2 text-sm">
+            <div class="px-3 py-2 rounded-lg bg-[rgba(255,255,255,0.04)]">4 days</div>
+            <div class="px-3 py-2 rounded-lg bg-[rgba(255,255,255,0.04)]">22</div>
+            <div class="px-3 py-2 rounded-lg bg-[rgba(255,255,255,0.04)]">15</div>
+            <div class="px-3 py-2 rounded-lg bg-[rgba(255,255,255,0.04)]">41</div>
+          </div>
+        </div>
 
-        function handleConfirmation() {
-            const btn = document.getElementById('confirm-button');
-            const msg = document.getElementById('message-area');
-            
-            btn.disabled = true;
-            btn.innerText = "Обработка...";
-            msg.classList.remove('hidden');
-            msg.innerText = "Генерация ссылки на оплату...";
+      </aside>
+    </div>
 
-            setTimeout(() => {
-                msg.classList.add('text-green-400');
-                msg.innerText = "Ссылка готова! Открываем...";
-                
-                // Ссылка на Fragment (в новой вкладке)
-		const link = `https://fragment.com/username/${encodeURIComponent(globalSeller)}`;
-		// open in a new tab; include noopener for safety
-		window.open(link, '_blank', 'noopener');
-                
-				// Закрыть окно через 2 сек — если WebApp не доступен, используем window.close()
-				setTimeout(() => {
-					if (tg && typeof tg.close === 'function') {
-						try { tg.close(); } catch(e) { /* ignore */ }
-					} else {
-						try { window.close(); } catch(e) { /* ignore */ }
-					}
-				}, 2000);
-            }, 1500);
-        }
-    </script>
+    <!-- Hidden webapp modal that will be used to mimic the fragment order card -->
+    <div id="order-modal" class="fixed inset-0 flex items-center justify-center p-6 hidden">
+      <div class="w-full max-w-2xl glass">
+        <div class="flex justify-between items-start">
+          <div>
+            <div class="text-4xl font-extrabold text-[#3aa6ff]" id="order-username">@HORARFR</div>
+            <div class="mt-2 inline-block bg-green-900/30 text-green-400 px-3 py-1 rounded-full">Заказ #758a929b</div>
+          </div>
+          <button id="close-modal" class="text-muted">✕</button>
+        </div>
+
+        <div class="mt-6 grid grid-cols-2 gap-6">
+          <div class="muted">Продавец</div>
+          <div class="font-semibold text-right">@horarfr</div>
+
+          <div class="muted">Цена</div>
+          <div class="font-semibold text-right">4 500 TON</div>
+
+          <div class="text-red-400">Комиссия (5%)</div>
+          <div class="text-red-400 font-semibold text-right">+225 TON</div>
+
+          <div class="font-bold">ИТОГО</div>
+          <div class="text-green-400 font-bold text-right text-2xl">4 725 TON</div>
+        </div>
+
+        <div class="mt-6">
+          <label class="text-sm muted">Your bid</label>
+          <div class="mt-2 flex gap-2">
+            <div class="flex items-center gap-2 bg-[#0a1116] px-3 py-2 rounded-lg w-full">
+              <span>💎</span>
+              <input id="modal-bid" type="number" min="1" class="bg-transparent outline-none w-full text-white" placeholder="4500" />
+            </div>
+            <button id="modal-place" class="px-4 py-2 bg-[#4da0ea] rounded-lg text-white font-semibold">Place a 💎</button>
+          </div>
+          <div class="text-center muted mt-2">Approximately <span id="modal-usd">$13,320</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+  // --- Telegram WebApp bridge ---
+  const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+  if(tg){ try{ tg.ready(); tg.expand(); }catch(e){} }
+
+  // Dummy dynamic data (in production pass via URL params or server rendering)
+  const D = {
+    highest: 5050, step:253, min:5303, username:'hwzf', order:{username:'horarfr', order_id:'758a929b', price:4500, commission:225, total:4725}
+  };
+  document.getElementById('highest-bid').innerText = D.highest.toLocaleString();
+  document.getElementById('bid-step').innerText = D.step.toLocaleString();
+  document.getElementById('min-bid').innerText = D.min.toLocaleString();
+
+  // place bid button opens modal (like clicking "Place bid")
+  const placeBtn = document.getElementById('place-button');
+  const orderModal = document.getElementById('order-modal');
+  const closeModal = document.getElementById('close-modal');
+  placeBtn.addEventListener('click', ()=>{
+    orderModal.classList.remove('hidden');
+    document.getElementById('order-username').innerText = '@' + D.order.username.toUpperCase();
+    document.getElementById('modal-bid').value = D.order.price;
+    document.getElementById('modal-usd').innerText = '$' + Math.round(D.order.price * 2.96).toLocaleString();
+  });
+  closeModal.addEventListener('click', ()=> orderModal.classList.add('hidden'));
+
+  // modal place — send data to bot via Telegram WebApp sendData or open payment page
+  document.getElementById('modal-place').addEventListener('click', ()=>{
+    const bidVal = Number(document.getElementById('modal-bid').value) || null;
+    const payload = { seller: D.order.username, order_id: D.order.order_id, bid: bidVal };
+
+    // example: open fragment link in new tab
+    const fragmentLink = `https://fragment.com/username/${encodeURIComponent(D.order.username)}`;
+    window.open(fragmentLink, '_blank', 'noopener');
+
+    if(tg && typeof tg.sendData === 'function'){
+      try{ tg.sendData(JSON.stringify(payload)); }catch(e){console.warn(e);}
+    }
+
+    // close webapp after small timeout
+    setTimeout(()=>{
+      if(tg && typeof tg.close === 'function') try{ tg.close() }catch(e){}
+    }, 900);
+  });
+
+  // Small countdown example (not connecting to auction backend)
+  function startFakeCountdown(seconds){
+    let s = seconds;
+    const el = document.getElementById('countdown');
+    setInterval(()=>{
+      if(s<=0) return;
+      s--; const days = Math.floor(s/86400); const hrs = Math.floor((s%86400)/3600); const mins = Math.floor((s%3600)/60); const secs = s%60;
+      el.innerHTML = `<div class=\"px-3 py-2 rounded-lg bg-[rgba(255,255,255,0.04)]\">${days} days</div>`+
+                     `<div class=\"px-3 py-2 rounded-lg bg-[rgba(255,255,255,0.04)]\">${String(hrs).padStart(2,'0')}</div>`+
+                     `<div class=\"px-3 py-2 rounded-lg bg-[rgba(255,255,255,0.04)]\">${String(mins).padStart(2,'0')}</div>`+
+                     `<div class=\"px-3 py-2 rounded-lg bg-[rgba(255,255,255,0.04)]\">${String(secs).padStart(2,'0')}</div>`;
+    },1000);
+  }
+  startFakeCountdown(4*24*3600 + 22*3600 + 15*60 + 41);
+
+  // In production: parse URL params to populate D and history, or fetch from your API
+  // Example: const p = new URLSearchParams(location.search); use p.get('seller'), p.get('price')...
+</script>
 </body>
 </html>
