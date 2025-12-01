@@ -1,0 +1,28 @@
+name: Deploy WebApp to GitHub Pages
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy:
+    name: Build & deploy order_confirmation.html to GitHub Pages
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Prepare site folder
+      run: |
+        mkdir -p site
+        # copy the WebApp file and any assets you want to publish
+        cp pyton/order_confirmation.html site/
+
+    - name: Deploy to GitHub Pages
+      uses: JamesIves/github-pages-deploy-action@v4
+      with:
+        branch: gh-pages
+        folder: site
+        clean: true
+        token: ${{ secrets.GITHUB_TOKEN }}

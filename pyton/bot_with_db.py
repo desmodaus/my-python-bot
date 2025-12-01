@@ -1,6 +1,7 @@
 print("Bot started")
 
 import os
+from dotenv import load_dotenv
 import sqlite3
 import logging
 from typing import Dict, Any, Optional
@@ -17,7 +18,8 @@ from telegram.ext import (
 )
 
 # --- Настройки и Константы ---
-# Читаем конфигурацию из переменных окружения
+# Читаем конфигурацию из переменных окружения и .env (если есть)
+load_dotenv()
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 # Путь к sqlite базе можно переопределить переменной окружения FRAGMENT_DB
 DB_NAME = os.getenv("FRAGMENT_DB", "fragment_bot.db")
@@ -26,6 +28,8 @@ WEBAPP_URL = os.getenv("WEBAPP_URL")  # https://example.com/order_confirmation.h
 # Включаем логирование
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+# Debug: do not log token value — log only presence to help diagnose environment issues
+logger.debug("TELEGRAM_BOT_TOKEN present in os.environ?: %s", bool(os.environ.get('TELEGRAM_BOT_TOKEN')))
 
 
 # --- Управление Базой Данных (SQLite) ---
@@ -132,6 +136,76 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "👋 Привет! Я бот для отслеживания лотов Fragment. Отправь мне ссылку, и я покажу детали и предложу подписку."
     )
 
+
+async def webapp_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Команда /webapp — отправляет кнопку открытия Telegram WebApp (мини-окна).
+    Если пользователь уже отправил лот — используем данные лота, иначе используем демо-параметры.
+    """
+    if not WEBAPP_URL:
+        await update.message.reply_text(
+            "⚠️ WEBAPP не настроен. Чтобы использовать мини-окно Telegram WebApp, запустите локальный сервер и настройте WEBAPP_URL (см. README)."
+        )
+        return
+
+    # Use last lot data if available
+    last_url = context.user_data.get('last_lot_url')
+    seller = 'demo_seller'
+    price = 5303
+    commission = round(price * 0.05, 2)
+    total = round(price + commission, 2)
+    order_id = 'demo-' + (context.user_data.get('last_lot_url') or 'local')[:8]
+
+    if last_url:
+        # try to extract seller from last lot or reuse demo
+        seller_val = (context.user_data.get('last_webapp_url') or '').split('seller=')
+        if len(seller_val) > 1:
+            seller = seller_val[1].split('&')[0]
+
+    import urllib.parse
+    q = {
+        'seller': seller,
+        'price': price,
+        'commission': commission,
+        'total': total,
+        'id': order_id
+    }
+    qs = urllib.parse.urlencode(q)
+    web_url = f"{WEBAPP_URL}?{qs}"
+
+    # send WebApp button
+    button = InlineKeyboardButton("Открыть мини-окно (WebApp)", web_app=WebAppInfo(url=web_url))
+    kb = InlineKeyboardMarkup([[button]])
+    await update.message.reply_text("Открытие мини-окна", reply_markup=kb)
+
+
+async def mini_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Команда /mini — показываем внутри чата "мини-окно" (fallback, не нужен ngrok).
+    Это полезно для тестирования и работы без внешнего WEBAPP_URL.
+    """
+    user_url = context.user_data.get('last_lot_url') or 'https://fragment.com/example'
+    data = parse_fragment(user_url)
+
+    price_val = data.get('deal_price')
+    seller = data.get('telegram_username')
+    order_id = 'local-' + (context.user_data.get('last_lot_url') or 'demo')[:8]
+
+    text = (
+        f"🔷 <b>Mini‑окно — Подтверждение заказа</b>\n\n"
+        f"<b>Продавец:</b> {seller}\n"
+        f"<b>Цена:</b> {price_val}\n"
+        f"<b>Комиссия:</b> 5%\n"
+        f"<b>Итого:</b> (внутренний расчёт)\n\n"
+        f"Заказ: <code>{order_id}</code>"
+    )
+
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton('Подтвердить и перейти к оплате', callback_data='confirm_local')],
+        [InlineKeyboardButton('Открыть на Fragment', url=user_url)],
+        [InlineKeyboardButton('Отменить', callback_data='cancel_local')]
+    ])
+
+    await update.message.reply_html(text, reply_markup=keyboard)
+
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Обрабатывает входящее сообщение (ссылку на лот)."""
     user_url = update.message.text.strip()
@@ -232,11 +306,35 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # --- Логика Обмена ---
     if action == 'start_exchange':
-        await query.edit_message_text(
-            f"🚀 <b>Обмен запущен для лота:</b> <code>{lot_url}</code>\n\n"
-            "Дальнейшие шаги и инструкции будут предоставлены здесь.",
-            parse_mode=ParseMode.HTML
+        # If WEBAPP_URL is configured the start button is normally a web_app button
+        # (which won't send this callback). When callback arrives it means no WebApp
+        # is available — show an in-chat mini-window/fallback so user can continue
+        if WEBAPP_URL:
+            await query.edit_message_text("⚠️ WEBAPP доступен — нажмите кнопку открытия мини-окна.")
+            return
+
+        # Build an in-chat mini-window as a fallback (works without ngrok / HTTPS)
+        data = parse_fragment(lot_url)
+        seller = data.get('telegram_username')
+        price = data.get('deal_price')
+        order_id = 'local-' + (lot_url or '')[:8]
+
+        mini_text = (
+            f"🔷 <b>Mini‑окно — Подтверждение заказа</b>\n\n"
+            f"<b>Продавец:</b> {seller}\n"
+            f"<b>Цена:</b> {price}\n"
+            f"<b>Комиссия:</b> 5%\n"
+            f"<b>Итого:</b> (внутренний расчёт)\n\n"
+            f"Заказ: <code>{order_id}</code>"
         )
+
+        mini_kb = InlineKeyboardMarkup([
+            [InlineKeyboardButton('Подтвердить и перейти к оплате', callback_data='confirm_local')],
+            [InlineKeyboardButton('Открыть на Fragment', url=lot_url)],
+            [InlineKeyboardButton('Отменить', callback_data='cancel_local')]
+        ])
+
+        await query.edit_message_text(mini_text, parse_mode=ParseMode.HTML, reply_markup=mini_kb)
         
     # --- Логика Подписки ---
     elif action == 'subscribe':
@@ -277,6 +375,17 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await query.edit_message_text("❌ Произошла ошибка при отписке или подписка не найдена.")
 
+    # local confirmation flow
+    elif action == 'confirm_local':
+        # simulate generating payment link; send it to user privately
+        seller = (context.user_data.get('last_lot_url') or '').split('/')[-1]
+        pay_link = f"https://fragment.com/username/{seller}"
+        await query.edit_message_text("✅ Спасибо — ссылка на оплату отправлена в чат.")
+        await query.message.reply_text(f"Ссылка на оплату: {pay_link}")
+
+    elif action == 'cancel_local':
+        await query.edit_message_text("❌ Операция отменена.")
+
     else:
         await query.edit_message_text("Неизвестное действие.")
 
@@ -288,7 +397,8 @@ def main():
     init_db()
 
     # 2. Настройка приложения Telegram
-    logger.info(f"TELEGRAM_BOT_TOKEN repr at startup: {repr(TELEGRAM_BOT_TOKEN)}")
+    # Do NOT log token contents. Only log presence/absence to avoid leaking secrets.
+    logger.info("TELEGRAM_BOT_TOKEN is set" if TELEGRAM_BOT_TOKEN else "TELEGRAM_BOT_TOKEN is not set")
     if not TELEGRAM_BOT_TOKEN:
         logger.error("TELEGRAM_BOT_TOKEN не задан. Установите переменную окружения TELEGRAM_BOT_TOKEN и повторите запуск.")
         raise SystemExit(1)
@@ -297,6 +407,8 @@ def main():
 
     # 3. Добавление обработчиков
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("webapp", webapp_command))
+    app.add_handler(CommandHandler("mini", mini_command))
     app.add_handler(CallbackQueryHandler(button_handler))
     
     # Обработка любых текстовых сообщений, которые не являются командами
