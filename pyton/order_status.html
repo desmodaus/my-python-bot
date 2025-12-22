@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <title>Order Status - Fragment</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+    body {
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #0b0f12 0%, #0d1117 100%);
+      color: #e6eef6;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      padding: 20px;
+    }
+    .status-card {
+      background: #121821;
+      border-radius: 16px;
+      padding: 40px;
+      max-width: 500px;
+      width: 100%;
+      border: 1px solid rgba(255,255,255,0.05);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    }
+    .status-icon {
+      width: 80px;
+      height: 80px;
+      margin: 0 auto 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+      animation: pulse 2s infinite;
+    }
+    .status-success {
+      background: linear-gradient(135deg, #3bd671, #2ab35e);
+      box-shadow: 0 8px 30px rgba(59, 214, 113, 0.4);
+    }
+    .status-pending {
+      background: linear-gradient(135deg, #ffa726, #fb8c00);
+      box-shadow: 0 8px 30px rgba(255, 167, 38, 0.4);
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 16px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .info-label {
+      color: #97a6b8;
+      font-size: 14px;
+    }
+    .info-value {
+      font-weight: 600;
+      text-align: right;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #4da0ea, #3b8ed6);
+      color: white;
+      padding: 16px 32px;
+      border-radius: 12px;
+      text-decoration: none;
+      display: inline-block;
+      font-weight: 600;
+      width: 100%;
+      text-align: center;
+      margin-top: 24px;
+      transition: transform 0.2s;
+      box-shadow: 0 8px 30px rgba(77, 160, 234, 0.3);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .badge-success {
+      background: rgba(59, 214, 113, 0.2);
+      color: #3bd671;
+    }
+    .badge-pending {
+      background: rgba(255, 167, 38, 0.2);
+      color: #ffa726;
+    }
+  </style>
+</head>
+<body>
+  <div class="status-card">
+    <div id="status-icon" class="status-icon status-success">
+      ✅
+    </div>
+    
+    <h1 style="text-align: center; font-size: 28px; margin: 0 0 8px 0; font-weight: 800;">
+      Order Confirmed
+    </h1>
+    
+    <p style="text-align: center; color: #97a6b8; margin: 0 0 32px 0;">
+      Your bid has been successfully placed
+    </p>
+    
+    <div style="background: rgba(255,255,255,0.02); border-radius: 12px; padding: 20px; margin-bottom: 24px;">
+      <div class="info-row" style="border-bottom: none; padding-bottom: 12px;">
+        <span class="info-label">Status</span>
+        <span id="status-badge" class="badge badge-success">✓ Paid & Listed</span>
+      </div>
+      
+      <div class="info-row">
+        <span class="info-label">Username</span>
+        <span class="info-value" id="username">@username</span>
+      </div>
+      
+      <div class="info-row">
+        <span class="info-label">Telegram</span>
+        <span class="info-value" id="telegram" style="color: #4da0ea;">@username</span>
+      </div>
+      
+      <div class="info-row">
+        <span class="info-label">Web Address</span>
+        <span class="info-value" id="web-address" style="color: #4da0ea;">username.t.me</span>
+      </div>
+      
+      <div class="info-row">
+        <span class="info-label">Amount</span>
+        <span class="info-value" id="amount">0.00 TON</span>
+      </div>
+      
+      <div class="info-row" style="border-bottom: none;">
+        <span class="info-label">Order ID</span>
+        <span class="info-value" id="order-id" style="font-family: monospace; color: #3bd671;">#ABC123</span>
+      </div>
+    </div>
+    
+    <div style="background: rgba(59, 214, 113, 0.1); border: 1px solid rgba(59, 214, 113, 0.3); border-radius: 12px; padding: 16px; margin-bottom: 24px;">
+      <p style="margin: 0; font-size: 14px; line-height: 1.6;">
+        <strong style="color: #3bd671;">✓ Your order is now active!</strong><br>
+        Your bid has been placed and is visible on Fragment. You can view it on the auction page.
+      </p>
+    </div>
+    
+    <a id="fragment-link" href="#" class="btn-primary">
+      🌐 View on Fragment
+    </a>
+    
+    <p style="text-align: center; margin-top: 16px; font-size: 13px; color: #97a6b8;">
+      Thank you for using our service! 🎉
+    </p>
+  </div>
+
+  <script>
+    // Получаем параметры из URL
+    const params = new URLSearchParams(window.location.search);
+    const user = params.get('user') || 'username';
+    const amount = params.get('amount') || '0.00';
+    const orderId = params.get('order_id') || 'N/A';
+    const status = params.get('status') || 'success'; // success или pending
+    
+    // Заполняем данные
+    document.getElementById('username').textContent = '@' + user;
+    document.getElementById('telegram').textContent = '@' + user;
+    document.getElementById('web-address').textContent = user + '.t.me';
+    document.getElementById('amount').textContent = amount + ' TON';
+    document.getElementById('order-id').textContent = '#' + orderId;
+    
+    // Настраиваем статус
+    const statusIcon = document.getElementById('status-icon');
+    const statusBadge = document.getElementById('status-badge');
+    
+    if (status === 'success') {
+      statusIcon.className = 'status-icon status-success';
+      statusIcon.textContent = '✅';
+      statusBadge.className = 'badge badge-success';
+      statusBadge.textContent = '✓ Paid & Listed';
+    } else {
+      statusIcon.className = 'status-icon status-pending';
+      statusIcon.textContent = '⏳';
+      statusBadge.className = 'badge badge-pending';
+      statusBadge.textContent = '⏳ Processing';
+    }
+    
+    // Ссылка на Fragment
+    const fragmentUrl = 'https://fragment.com/username/' + user;
+    document.getElementById('fragment-link').href = fragmentUrl;
+  </script>
+</body>
+</html>
